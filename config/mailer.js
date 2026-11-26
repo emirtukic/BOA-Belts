@@ -199,12 +199,12 @@ async function sendOrderConfirmationEmail(order) {
   if (!to) return;
   const bodyHtml = `
     <h2 style="margin:0 0 16px; color:#111111;">Hvala na narudžbi, ${esc(order.customer_name)}!</h2>
-    <p style="margin:0 0 6px;">Vaša narudžba <strong>#${order.id}</strong> je uspješno primljena i uskoro krećemo u pripremu.</p>
+    <p style="margin:0 0 6px;">Vaša narudžba <strong>#${order.id}</strong> je uspješno primljena i uskoro krećemo u izradu.</p>
     <p style="margin:0 0 20px; color:#4b4b4b;">Plaćanje: pouzećem prilikom preuzimanja.</p>
     ${itemsTable(order.items)}
     ${orderTotalsTable(order)}
     <p style="margin:24px 0 0; color:#4b4b4b; font-size:13px;">Dostava na: ${esc(order.address)}, ${esc(order.city)}<br>Telefon: ${esc(order.phone)}</p>
-    <p style="margin:24px 0 0;">Kad pošaljemo narudžbu, javit ćemo vam e-mailom broj pošiljke. Dostava širom BiH traje 3-4 radna dana.</p>
+    <p style="margin:24px 0 0;">Vašu narudžbu sada izrađujemo. Kad je pošaljemo, javit ćemo vam e-mailom broj pošiljke, a dostava širom BiH tada traje 3-4 radna dana.</p>
     <p style="margin:12px 0 0;">Imate pitanje? Odgovorite na ovaj e-mail ili nam pišite na <a href="https://wa.me/${CHAT_NUMBER}" style="color:#9a7048;">WhatsApp</a>.</p>
   `;
   await send({

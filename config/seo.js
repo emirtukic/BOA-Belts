@@ -1,16 +1,16 @@
 const { SITE_NAME, CONTACT_EMAIL, PHONES, ADDRESS, SOCIAL } = require('./site');
 const { SHIPPING_PRICE_KM } = require('./pricing');
 
-// Isto što piše u Uslovima korištenja: dostava samo u BiH, 3-4 radna dana.
+// Isto što piše u Uslovima korištenja: dostava samo u BiH, 3-4 radna dana nakon izrade.
 const SHIPPING_DETAILS = {
   '@type': 'OfferShippingDetails',
   shippingRate: { '@type': 'MonetaryAmount', value: SHIPPING_PRICE_KM.toFixed(2), currency: 'BAM' },
   shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BA' },
-  // Ukupno 3-4 radna dana: do 1 dan pripreme i 2-3 dana kurira.
+  // Kurir 3-4 radna dana. Vrijeme izrade (handlingTime) se ne navodi dok
+  // vlasnik ne potvrdi koliko izrada traje.
   deliveryTime: {
     '@type': 'ShippingDeliveryTime',
-    handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 1, unitCode: 'DAY' },
-    transitTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 3, unitCode: 'DAY' }
+    transitTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 4, unitCode: 'DAY' }
   }
 };
 

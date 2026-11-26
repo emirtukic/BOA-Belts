@@ -78,7 +78,7 @@ function homeRenderData(res, hero, sections) {
   return {
     title: 'Boa Belts - ručno rađeni kožni kaiševi, torbe i novčanici',
     description:
-      'Ručno rađeni kožni kaiševi, torbe, novčanici i dodaci iz radionice u Travniku. Naručite online, platite pouzećem, dostava širom BiH za 3-4 radna dana.',
+      'Ručno rađeni kožni kaiševi, torbe, novčanici i dodaci iz radionice u Travniku. Izrada po narudžbi, plaćanje pouzećem, dostava širom BiH 3-4 radna dana nakon izrade.',
     jsonLdBlocks: [jsonLd(storeSchema(res.locals.siteUrl))],
     preloadImage: hero.images && hero.images[0] && !hero.images[0].startsWith('data:') ? hero.images[0] : null,
     categories,

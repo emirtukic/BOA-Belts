@@ -42,7 +42,7 @@ router.get('/kolekcija', (req, res) => {
   res.render('shop/catalog', {
     title: search ? `Pretraga: "${search}" - Boa Belts` : `${baseTitle} - Boa Belts`,
     description: category
-      ? `${category.name} Boa Belts: ručno rađeni od prirodne kože u radionici u Travniku. Plaćanje pouzećem i dostava širom BiH za 3-4 radna dana.`
+      ? `${category.name} Boa Belts: ručno rađeni od prirodne kože u radionici u Travniku. Izrada po narudžbi, plaćanje pouzećem i dostava širom BiH 3-4 radna dana nakon izrade.`
       : 'Cijela kolekcija Boa Belts: ručno rađeni kožni kaiševi, torbe, novčanici i dodaci iz Travnika. Plaćanje pouzećem i dostava širom BiH.',
     canonicalPath: category ? `/kolekcija?kategorija=${category.slug}` : '/kolekcija',
     products,
