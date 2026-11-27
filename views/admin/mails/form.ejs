@@ -1,0 +1,178 @@
+<%- include('../../partials/admin-head') %>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.6/quill.snow.min.css" rel="stylesheet">
+<%- include('../../partials/admin-sidebar') %>
+
+<div class="admin-header">
+  <h1><%= template.label %></h1>
+  <a href="/admin/mailovi" class="btn btn-outline">&larr; Svi mailovi</a>
+</div>
+<p class="admin-hint"><%= template.when %></p>
+
+<div class="mail-editor">
+  <div class="form-panel">
+    <form action="/admin/mailovi/<%= template.id %>" method="POST" id="mailForm">
+      <% if (template.subject !== undefined) { %>
+        <div class="form-row">
+          <label for="subject">Naslov maila</label>
+          <input type="text" id="subject" name="subject" maxlength="150" value="<%= template.subject %>" required>
+        </div>
+        <div class="form-row">
+          <label for="preheader">Kratki opis</label>
+          <input type="text" id="preheader" name="preheader" maxlength="150" value="<%= template.preheader %>">
+          <small>Vidi se u inboxu pored naslova, prije otvaranja maila.</small>
+        </div>
+      <% } %>
+
+      <div class="form-row">
+        <label>Tekst i slike</label>
+        <% if (template.vars.length || template.blocks.length) { %>
+          <div class="mail-tokens">
+            <span>Ubaci:</span>
+            <% template.vars.concat(template.blocks).forEach(function(name) { %>
+              <button type="button" class="mail-token" data-token="{<%= name %>}"><%= varLabels[name] || blockLabels[name] %></button>
+            <% }) %>
+          </div>
+        <% } %>
+        <div id="mailBody"><%- template.body %></div>
+        <input type="hidden" name="body_html" id="bodyHtml">
+        <% if (template.vars.length || template.blocks.length) { %>
+          <small>
+            Oznake u zagradama, npr. {<%= template.vars[0] || template.blocks[0] %>}, sajt sam zamijeni pravim podacima. Možeš ih premještati, ali ne mijenjaj tekst u zagradi.
+            <% if (template.blocks.includes('promo_kod')) { %>Promo kod se prikazuje samo ako je uključen za ovaj mail u Promo kodovi.<% } %>
+          </small>
+        <% } %>
+      </div>
+
+      <% if (template.buttonLabel !== undefined) { %>
+        <div class="form-row">
+          <label for="buttonLabel">Tekst na dugmetu</label>
+          <input type="text" id="buttonLabel" name="buttonLabel" maxlength="60" value="<%= template.buttonLabel %>">
+        </div>
+      <% } %>
+      <% if (template.promoIntro !== undefined) { %>
+        <div class="form-row">
+          <label for="promoIntro">Tekst iznad promo koda</label>
+          <input type="text" id="promoIntro" name="promoIntro" maxlength="300" value="<%= template.promoIntro %>">
+          <small>{popust} postaje iznos popusta, npr. 10%.</small>
+        </div>
+      <% } %>
+
+      <button type="submit" class="btn btn-primary">Sačuvaj</button>
+    </form>
+
+    <div class="mail-test">
+      <label for="testTo">Pošalji probni mail (sa izmišljenim podacima)</label>
+      <div class="mail-test-row">
+        <input type="email" id="testTo" value="<%= testEmail %>" placeholder="tvoj@email.com">
+        <button type="button" class="btn btn-outline btn-small" id="testSend">Pošalji</button>
+      </div>
+      <small id="testMsg"></small>
+    </div>
+
+    <% if (template.edited) { %>
+      <form action="/admin/mailovi/<%= template.id %>/vrati" method="POST" onsubmit="return confirm('Vratiti početni tekst? Tvoje izmjene ovog maila se brišu.');">
+        <button type="submit" class="btn btn-outline btn-small">Vrati početni tekst</button>
+      </form>
+    <% } %>
+  </div>
+
+  <div class="mail-preview">
+    <h3>Pregled</h3>
+    <p id="previewSubject"></p>
+    <iframe id="previewFrame" sandbox="" title="Pregled maila"></iframe>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quill/1.3.6/quill.min.js"></script>
+<script>
+  (function () {
+    var base = '/admin/mailovi/<%= template.id %>';
+    var form = document.getElementById('mailForm');
+    var dirty = false;
+    var quill = new Quill('#mailBody', {
+      theme: 'snow',
+      modules: { toolbar: [[{ header: [2, 3, false] }], ['bold', 'italic', 'underline'], [{ align: [] }], [{ list: 'ordered' }, { list: 'bullet' }], ['link', 'image'], ['clean']] },
+      formats: ['header', 'bold', 'italic', 'underline', 'align', 'list', 'link', 'image']
+    });
+
+    quill.getModule('toolbar').addHandler('image', function () {
+      var input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/jpeg,image/png,image/webp';
+      input.onchange = function () {
+        if (!input.files[0]) return;
+        var range = quill.getSelection(true);
+        var data = new FormData();
+        data.append('image', input.files[0]);
+        fetch('/admin/mailovi/slika', { method: 'POST', body: data })
+          .then(function (r) { return r.json(); })
+          .then(function (res) {
+            if (!res.url) throw new Error();
+            quill.insertEmbed(range.index, 'image', res.url, 'user');
+            quill.setSelection(range.index + 1);
+          })
+          .catch(function () { alert('Greška pri slanju slike. Dozvoljene su JPG, PNG i WEBP do 15 MB.'); });
+      };
+      input.click();
+    });
+
+    document.querySelectorAll('.mail-token').forEach(function (button) {
+      button.addEventListener('click', function () {
+        var range = quill.getSelection(true);
+        quill.insertText(range.index, button.dataset.token, 'user');
+        quill.setSelection(range.index + button.dataset.token.length);
+      });
+    });
+
+    function values() {
+      document.getElementById('bodyHtml').value = quill.root.innerHTML;
+      return new URLSearchParams(new FormData(form));
+    }
+
+    var timer;
+    var counter = 0;
+    function preview() {
+      var number = ++counter;
+      fetch(base + '/pregled', { method: 'POST', body: values() })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (number !== counter) return;
+          document.getElementById('previewSubject').textContent = res.subject ? 'Naslov: ' + res.subject : '';
+          document.getElementById('previewFrame').srcdoc = res.html;
+        })
+        .catch(function () {});
+    }
+    function changed() {
+      dirty = true;
+      clearTimeout(timer);
+      timer = setTimeout(preview, 500);
+    }
+    quill.on('text-change', changed);
+    form.addEventListener('input', changed);
+    preview();
+
+    form.addEventListener('submit', function (e) {
+      values();
+      if (!quill.getText().trim() && !quill.root.querySelector('img')) {
+        e.preventDefault();
+        alert('Tekst maila ne može biti prazan.');
+        return;
+      }
+      dirty = false;
+    });
+    window.addEventListener('beforeunload', function (e) { if (dirty) e.preventDefault(); });
+
+    document.getElementById('testSend').addEventListener('click', function () {
+      var msg = document.getElementById('testMsg');
+      var data = values();
+      data.append('to', document.getElementById('testTo').value);
+      msg.textContent = 'Šaljem...';
+      fetch(base + '/proba', { method: 'POST', body: data })
+        .then(function (r) { return r.json(); })
+        .then(function (res) { msg.textContent = res.ok ? 'Probni mail je poslan. Izmjene još nisu sačuvane dok ne klikneš Sačuvaj.' : res.error; })
+        .catch(function () { msg.textContent = 'Probni mail nije poslan. Pokušaj ponovo.'; });
+    });
+  })();
+</script>
+
+<%- include('../../partials/admin-footer') %>

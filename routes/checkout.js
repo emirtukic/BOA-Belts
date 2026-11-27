@@ -6,7 +6,7 @@ const { getCartDetails, syncCartWithStock } = require('../middleware/cart');
 const paymentMethods = require('../config/paymentMethods');
 const PromoCode = require('../models/PromoCode');
 const { eligibilityError } = require('../config/promoRules');
-const { SHIPPING_PRICE_KM } = require('../config/pricing');
+const { getShippingPrice, priceText } = require('../config/pricing');
 const { cleanText, isValidEmail, roundMoney } = require('../config/format');
 const { sendOrderConfirmationEmail, sendOrderNotificationEmail } = require('../config/mailer');
 
@@ -25,7 +25,7 @@ router.get('/narudzba', (req, res) => {
     title: 'Završetak narudžbe - Boa Belts',
     items,
     total,
-    shippingPrice: SHIPPING_PRICE_KM,
+    shippingPrice: getShippingPrice(),
     paymentMethods,
     customer
   });
@@ -117,7 +117,14 @@ router.post('/narudzba', (req, res) => {
     discountKm = PromoCode.calculateDiscount(check.promo, total);
   }
 
-  const finalTotal = roundMoney(Math.max(0, total - discountKm + SHIPPING_PRICE_KM));
+  // Kupac mora platiti poštarinu koju je vidio: ako je u međuvremenu promijenjena, tražimo novu potvrdu.
+  const shippingKm = getShippingPrice();
+  const shippingSeen = cleanText(req.body.shipping_seen, 10);
+  if (shippingSeen !== '' && Number(shippingSeen) !== shippingKm) {
+    return fail(`Poštarina je u međuvremenu promijenjena (${shippingKm ? priceText(shippingKm) : 'sada je dostava besplatna'}). Provjerite ukupan iznos i potvrdite narudžbu ponovo.`);
+  }
+
+  const finalTotal = roundMoney(Math.max(0, total - discountKm + shippingKm));
 
   const order = Order.place(
     {
@@ -127,7 +134,7 @@ router.post('/narudzba', (req, res) => {
       address,
       city,
       notes,
-      shipping_km: SHIPPING_PRICE_KM,
+      shipping_km: shippingKm,
       promo_code: appliedPromo ? appliedPromo.code : null,
       discount_km: discountKm,
       items: items.map((i) => ({

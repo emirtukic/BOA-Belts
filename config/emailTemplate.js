@@ -1,7 +1,7 @@
 const { itemOptions } = require('./waist');
 const path = require('path');
 const fs = require('fs');
-const { SITE_URL, SITE_NAME, CONTACT_EMAIL, PHONES, CHAT_NUMBER } = require('./site');
+const { SITE_URL } = require('./site');
 const { escapeHtml: esc } = require('./format');
 
 const LOGO_PATH = path.join(__dirname, '..', 'public', 'images', 'logo', 'boa-logo.png');
@@ -16,7 +16,8 @@ const SITE_HOST = SITE_URL.replace(/^https?:\/\//, '');
 
 // Email klijenti ne podrzavaju eksterni CSS/flexbox - koristimo tabele i
 // inline stilove radi maksimalne kompatibilnosti (Gmail, Outlook, itd).
-function renderEmailShell({ preheader = '', bodyHtml, footerHtml = '' }) {
+// contactHtml je podnožje iz Admin > Mailovi (Podnožje svih mailova).
+function renderEmailShell({ preheader = '', bodyHtml, footerHtml = '', contactHtml = '' }) {
   return `<!DOCTYPE html>
 <html lang="bs">
 <head>
@@ -43,12 +44,8 @@ function renderEmailShell({ preheader = '', bodyHtml, footerHtml = '' }) {
           </tr>
           <tr>
             <td style="background:#ffffff; padding:24px 40px; text-align:center; color:#6a6a6a; font-size:12px; border-top:1px solid #ececec;">
-              <strong style="color:#1f1f1f;">${SITE_NAME}</strong><br>
-              Travnik, Bosna i Hercegovina<br>
-              <a href="mailto:${CONTACT_EMAIL}" style="color:#9a7048; text-decoration:none;">${CONTACT_EMAIL}</a>
-              &nbsp;&middot;&nbsp; <span style="white-space:nowrap;">${PHONES[0]}</span><br>
-              <a href="https://wa.me/${CHAT_NUMBER}" style="color:#9a7048; text-decoration:none;">Pišite nam na WhatsApp</a>
-              ${SITE_HOST && SITE_URL.startsWith('https://') ? `<br><a href="${SITE_URL}" style="color:#9a7048; text-decoration:none;">${SITE_HOST}</a>` : ''}
+              ${contactHtml}
+              ${SITE_HOST && SITE_URL.startsWith('https://') ? `<a href="${SITE_URL}" style="color:#9a7048; text-decoration:none;">${SITE_HOST}</a>` : ''}
               ${footerHtml}
             </td>
           </tr>
@@ -134,10 +131,10 @@ function orderTotalsTable(order) {
       <td style="padding:4px 0; font-size:14px; text-align:right;">${order.gift_wrap_price_km.toFixed(2)} KM</td>
     </tr>`);
   }
-  if (order.shipping_km) {
+  if (typeof order.shipping_km === 'number') {
     rows.push(`<tr>
       <td style="padding:4px 0; font-size:14px;">Poštarina</td>
-      <td style="padding:4px 0; font-size:14px; text-align:right;">${order.shipping_km.toFixed(2)} KM</td>
+      <td style="padding:4px 0; font-size:14px; text-align:right;">${order.shipping_km ? `${order.shipping_km.toFixed(2)} KM` : 'Besplatna'}</td>
     </tr>`);
   }
   rows.push(`<tr>

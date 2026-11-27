@@ -4845,3 +4845,9 @@ textarea.is-invalid {
     animation: none;
   }
 }
+
+/* Hero: zum koji admin izabere (Admin > Početna > Namjesti). Animacija
+   karusela koristi istu vrijednost, pa se zum ne gubi na prelazima. */
+.home-hero-slide {
+  transform: scale(var(--hero-z, 1));
+}

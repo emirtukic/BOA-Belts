@@ -12,12 +12,18 @@
         <div class="image-thumb-item">
           <label class="image-thumb">
             <input type="checkbox" name="keepImages" value="<%= img %>" checked class="image-thumb-input">
-            <img src="<%= img %>" alt="">
+            <img src="<%= img %>" alt=""<% if (typeof focus !== 'undefined' && focus[img]) { %> style="object-position:<%= focus[img].x %>% <%= focus[img].y %>%"<% } %>>
             <span class="image-thumb-badge">
               <span class="icon-remove">&times;</span>
               <span class="icon-undo">&#8635;</span>
             </span>
           </label>
+          <% if (typeof focus !== 'undefined') { %>
+          <button type="button" class="image-crop-btn focus-btn" data-src="<%= img %>" data-focus="<%= focus[img] ? JSON.stringify(focus[img]) : '' %>">Namjesti</button>
+          <% } %>
+          <% if (typeof crops !== 'undefined') { %>
+          <button type="button" class="image-crop-btn" data-image="<%= img %>" data-original="<%= crops[img] ? crops[img].original : img %>" data-rect="<%= crops[img] ? JSON.stringify(crops[img].rect) : '' %>">Namjesti</button>
+          <% } %>
           <% if (colorChoices) { %>
           <input type="hidden" name="imagePath_<%= idx %>" value="<%= img %>">
           <select name="imageColor_<%= idx %>" class="image-color-select" aria-label="Boja slike <%= idx + 1 %>" data-selected="<%= colorOfImage[img] || '' %>">

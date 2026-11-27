@@ -1,0 +1,33 @@
+<%- include('../../partials/admin-head') %>
+<%- include('../../partials/admin-sidebar') %>
+
+<div class="admin-header">
+  <h1>Mailovi</h1>
+</div>
+
+<p class="admin-hint">Ovdje mijenjaš tekstove i slike u mailovima koje sajt šalje sam. Newsletter koji šalješ svima pišeš u <a href="/admin/newsletter" style="text-decoration:underline;">Newsletter</a>.</p>
+
+<div class="admin-table-wrap">
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Mail</th>
+        <th class="hide-mobile">Kad se šalje</th>
+        <th></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% templates.forEach(function(t) { %>
+        <tr>
+          <td><a href="/admin/mailovi/<%= t.id %>"><strong><%= t.label %></strong></a></td>
+          <td class="hide-mobile"><%= t.when %></td>
+          <td><% if (t.edited) { %><span class="status-tag status-zavrseno">Izmijenjen</span><% } %></td>
+          <td><a href="/admin/mailovi/<%= t.id %>" class="btn btn-outline btn-small">Uredi</a></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<%- include('../../partials/admin-footer') %>

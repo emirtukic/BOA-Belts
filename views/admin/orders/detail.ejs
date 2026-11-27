@@ -96,10 +96,10 @@
             <td><%= order.gift_wrap_price_km.toFixed(2) %> KM</td>
           </tr>
         <% } %>
-        <% if (order.shipping_km) { %>
+        <% if (typeof order.shipping_km === 'number') { %>
           <tr>
             <td colspan="4" style="text-align:right;">Poštarina</td>
-            <td><%= order.shipping_km.toFixed(2) %> KM</td>
+            <td><%= order.shipping_km ? order.shipping_km.toFixed(2) + ' KM' : 'Besplatna' %></td>
           </tr>
         <% } %>
         <tr>

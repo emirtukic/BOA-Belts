@@ -1,10 +1,11 @@
 const { SITE_NAME, CONTACT_EMAIL, PHONES, ADDRESS, SOCIAL } = require('./site');
-const { SHIPPING_PRICE_KM } = require('./pricing');
+const { getShippingPrice } = require('./pricing');
 
 // Isto što piše u Uslovima korištenja: dostava samo u BiH, 3-4 radna dana nakon izrade.
-const SHIPPING_DETAILS = {
+// Funkcija, jer admin mijenja poštarinu (Admin > Poštarina).
+const shippingDetails = () => ({
   '@type': 'OfferShippingDetails',
-  shippingRate: { '@type': 'MonetaryAmount', value: SHIPPING_PRICE_KM.toFixed(2), currency: 'BAM' },
+  shippingRate: { '@type': 'MonetaryAmount', value: getShippingPrice().toFixed(2), currency: 'BAM' },
   shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'BA' },
   // Kurir 3-4 radna dana. Vrijeme izrade (handlingTime) se ne navodi dok
   // vlasnik ne potvrdi koliko izrada traje.
@@ -12,7 +13,7 @@ const SHIPPING_DETAILS = {
     '@type': 'ShippingDeliveryTime',
     transitTime: { '@type': 'QuantitativeValue', minValue: 3, maxValue: 4, unitCode: 'DAY' }
   }
-};
+});
 
 function absoluteUrl(siteUrl, url) {
   return /^https?:\/\//.test(url) ? url : `${siteUrl}${url}`;
@@ -64,7 +65,7 @@ function productSchema(siteUrl, product, categoryLabel) {
       itemCondition: 'https://schema.org/NewCondition',
       availability: product.available ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       seller: { '@type': 'Organization', name: SITE_NAME },
-      shippingDetails: SHIPPING_DETAILS
+      shippingDetails: shippingDetails()
     }
   };
 }

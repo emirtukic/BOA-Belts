@@ -5,7 +5,8 @@
   <h1>Početna stranica</h1>
 </div>
 
-<form action="/admin/pocetna" method="POST" enctype="multipart/form-data">
+<form action="/admin/pocetna" method="POST" enctype="multipart/form-data" data-hero-focus>
+<input type="hidden" name="video_focus" value="">
 
 <div class="form-panel" style="max-width: 780px; margin-bottom: 24px;">
   <h2 style="margin-top:0;">Hero sekcija (vrh stranice)</h2>
@@ -45,7 +46,9 @@
       </div>
     </div>
 
-    <%- include('../../partials/image-manager', { images: hero.images }) %>
+    <div class="form-row full hero-images">
+    <%- include('../../partials/image-manager', { images: hero.images, focus: hero.focus || {} }) %>
+    </div>
 
     <div class="form-row full">
       <label>Dodaj nove slike za karusel</label>
@@ -54,13 +57,16 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
         <span class="dropzone-label">Klikni da dodaš slike ili ih prevuci ovdje</span>
       </label>
-      <small>Preporučeno: portret/pejzaž fotografije, automatski se optimizuju.</small>
+      <small>Najbolje su vodoravne slike i video, npr. 1920 × 1080. Klikom na "Namjesti" biraš dio koji uvijek mora ostati vidljiv.</small>
     </div>
 
     <div class="form-row full">
       <label>Video pozadina</label>
       <% if (hero.video_url) { %>
-        <video src="<%= hero.video_url %>" controls style="max-width:320px; display:block; margin-bottom:10px;"></video>
+        <div class="focus-video">
+          <video src="<%= hero.video_url %>" controls muted style="max-width:320px; display:block;<% if (hero.video_focus) { %> aspect-ratio:16/9; object-fit:cover; object-position:<%= hero.video_focus.x %>% <%= hero.video_focus.y %>%;<% } %>"></video>
+          <button type="button" class="image-crop-btn focus-btn" data-kind="video" data-src="<%= hero.video_url %>" data-focus="<%= hero.video_focus ? JSON.stringify(hero.video_focus) : '' %>">Namjesti video</button>
+        </div>
         <label class="checkbox-row">
           <input type="checkbox" name="removeVideo" value="1">
           Ukloni trenutni video
@@ -143,4 +149,5 @@
 </div>
 </form>
 
+<script src="/js/admin-focus.js?v=1" defer></script>
 <%- include('../../partials/admin-footer') %>

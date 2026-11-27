@@ -5,6 +5,40 @@ const Category = require('../../models/Category');
 const { upload, processUploadedImages } = require('../../middleware/upload');
 
 const { DETAIL_COLORS, DETAIL_PALETTE } = require('../../config/waist');
+const { cropImage, cropInfo, parseJson } = require('../../config/imageCrop');
+
+// Express 4 ne hvata greške iz async funkcija: šaljemo ih u next().
+const asyncRoute = (handler) => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+
+// Nove slike se režu po izboru iz prozora "Namjesti"; bez izbora ostaju cijele.
+async function cropNewImages(req) {
+  const rects = parseJson(req.body.newCrops, []);
+  const images = [];
+  for (const [index, file] of req.uploadedImages.entries()) {
+    images.push(await cropImage(`/uploads/${file}`, Array.isArray(rects) ? rects[index] : null));
+  }
+  return images;
+}
+
+// Ponovo namještene postojeće slike: nova putanja zamjenjuje staru, i u izboru boje.
+// Reže se samo slika koja stvarno pripada ovom proizvodu.
+async function recropExisting(req, existing, keepImages) {
+  const recrops = parseJson(req.body.recrops, {});
+  const result = [];
+  for (const image of keepImages) {
+    const rect = existing.images.includes(image) && Object.prototype.hasOwnProperty.call(recrops, image) ? recrops[image] : null;
+    const cropped = rect ? await cropImage(image, rect) : image;
+    if (cropped !== image) {
+      Object.keys(req.body)
+        .filter((key) => /^imagePath_\d+$/.test(key) && req.body[key] === image)
+        .forEach((key) => {
+          req.body[key] = cropped;
+        });
+    }
+    result.push(cropped);
+  }
+  return result;
+}
 
 function parseFormBody(body) {
   const colors = (body.colors || '')
@@ -55,6 +89,7 @@ router.get('/novi', (req, res) => {
     title: 'Novi proizvod - Admin',
     product: null,
     categories: Category.all(),
+    imageCrops: cropInfo(),
     detailPalette: DETAIL_PALETTE
   });
 });
@@ -80,22 +115,20 @@ function validationError(data) {
   return null;
 }
 
-router.post('/', upload.array('images', 8), processUploadedImages, (req, res) => {
+router.post('/', upload.array('images', 8), processUploadedImages, asyncRoute(async (req, res) => {
   const data = parseFormBody(req.body);
   const error = validationError(data);
   if (error) {
     req.flash('error', error);
     return res.redirect('/admin/proizvodi/novi');
   }
-  data.images = req.uploadedImages.length ? req.uploadedImages : ['placeholder.jpg'];
-  data.images = data.images.map((f) =>
-    f === 'placeholder.jpg' ? '/images/products/placeholder.jpg' : `/uploads/${f}`
-  );
+  data.images = await cropNewImages(req);
+  if (!data.images.length) data.images = ['/images/products/placeholder.jpg'];
   data.imageColors = parseImageColors(req.body, data.images, data.images, data.colors);
   const product = Product.create(data);
   req.flash('success', `Proizvod "${product.name}" je uspješno sačuvan.`);
   res.redirect('/admin/proizvodi');
-});
+}));
 
 router.get('/:id/izmijeni', (req, res) => {
   const product = Product.findById(req.params.id);
@@ -104,11 +137,12 @@ router.get('/:id/izmijeni', (req, res) => {
     title: 'Izmijeni proizvod - Admin',
     product,
     categories: Category.all(),
+    imageCrops: cropInfo(),
     detailPalette: DETAIL_PALETTE
   });
 });
 
-router.put('/:id', upload.array('images', 8), processUploadedImages, (req, res) => {
+router.put('/:id', upload.array('images', 8), processUploadedImages, asyncRoute(async (req, res) => {
   const existing = Product.findById(req.params.id);
   if (!existing) return res.redirect('/admin/proizvodi');
 
@@ -125,8 +159,8 @@ router.put('/:id', upload.array('images', 8), processUploadedImages, (req, res) 
     ? [req.body.keepImages]
     : [];
 
-  const newImages = req.uploadedImages.map((f) => `/uploads/${f}`);
-  data.images = [...keepImages, ...newImages];
+  const newImages = await cropNewImages(req);
+  data.images = [...(await recropExisting(req, existing, keepImages)), ...newImages];
   if (data.images.length === 0) {
     data.images = ['/images/products/placeholder.jpg'];
   }
@@ -135,7 +169,7 @@ router.put('/:id', upload.array('images', 8), processUploadedImages, (req, res) 
   const product = Product.update(req.params.id, data);
   req.flash('success', `Proizvod "${product.name}" je uspješno ažuriran.`);
   res.redirect('/admin/proizvodi');
-});
+}));
 
 router.delete('/:id', (req, res) => {
   Product.delete(req.params.id);

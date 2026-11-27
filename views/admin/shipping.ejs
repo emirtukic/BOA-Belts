@@ -1,0 +1,20 @@
+<%- include('../partials/admin-head') %>
+<%- include('../partials/admin-sidebar') %>
+
+<div class="admin-header">
+  <h1>Poštarina</h1>
+</div>
+
+<form class="form-panel" style="max-width: 560px;" action="/admin/postarina" method="POST">
+  <div class="form-row">
+    <label for="price">Cijena poštarine (KM)</label>
+    <input type="text" id="price" name="price" inputmode="decimal" maxlength="6" value="<%= String(price).replace('.', ',') %>" required pattern="\s*[0-9]{1,3}([.,][0-9]{1,2})?\s*" title="Upiši broj, npr. 10 ili 12,50.">
+    <small>Upiši 0 za besplatnu dostavu.</small>
+  </div>
+  <p class="admin-hint">
+    Nova cijena odmah važi za nove narudžbe i piše svugdje na sajtu: u korpi, pri završetku narudžbe, u mailovima, na stranici proizvoda, u čestim pitanjima, u uslovima korištenja i na Googleu. Narudžbe koje su već napravljene se ne mijenjaju.
+  </p>
+  <button type="submit" class="btn btn-primary">Sačuvaj poštarinu</button>
+</form>
+
+<%- include('../partials/admin-footer') %>

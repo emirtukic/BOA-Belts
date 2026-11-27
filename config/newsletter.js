@@ -1,7 +1,6 @@
 const NewsletterSubscriber = require('../models/NewsletterSubscriber');
-const PromoCode = require('../models/PromoCode');
 const { sendNewsletterWelcomeEmail } = require('./mailer');
-const { getNewsletterTexts } = require('./newsletterTexts');
+const { newsletterPromo } = require('./newsletterTexts');
 
 // Ista prijava za formu u podnozju i za checkbox pri registraciji: novi
 // pretplatnik uvijek dobija dobrodoslicu i promo kod, ako je kod jos aktivan.
@@ -9,14 +8,12 @@ function subscribeWithWelcome(email) {
   const { created } = NewsletterSubscriber.subscribe(email);
   if (!created) return { created: false, promoCode: null };
 
-  // Admin bira kod u Newsletter > Tekstovi; prazno = dobrodoslica bez koda.
-  const { welcomeCode } = getNewsletterTexts();
-  const promoCheck = welcomeCode ? PromoCode.validate(welcomeCode) : { ok: false };
-  const promoCode = promoCheck.ok ? promoCheck.promo.code : null;
-  sendNewsletterWelcomeEmail(email, promoCode).catch((err) =>
+  // Admin pali kod za ovaj mail u Promo kodovi; bez koda ide obična dobrodošlica.
+  const promo = newsletterPromo();
+  sendNewsletterWelcomeEmail(email, promo).catch((err) =>
     console.error('Greška pri slanju newsletter dobrodošlice:', err.message)
   );
-  return { created: true, promoCode };
+  return { created: true, promoCode: promo ? promo.code : null };
 }
 
 module.exports = { subscribeWithWelcome };

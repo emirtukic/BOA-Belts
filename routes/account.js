@@ -15,6 +15,7 @@ function notifyOwner(res, customer, stage) {
 const { passport, googleConfigured } = require('../config/passport');
 const { cleanText, isValidEmail } = require('../config/format');
 const { subscribeWithWelcome } = require('../config/newsletter');
+const { registerPromo } = require('../config/newsletterTexts');
 const { startAuthenticatedSession } = require('../config/sessionStore');
 const crypto = require('crypto');
 
@@ -88,7 +89,7 @@ router.get('/verifikacija/:token', (req, res, next) => {
   Customer.verifyEmail(customer.id);
   // Prijava vazi tek sad: bez potvrde bi neko mogao prijaviti tudju adresu.
   if (customer.newsletter_opt_in) subscribeWithWelcome(customer.email);
-  sendWelcomeEmail(customer).catch((err) => console.error('Greška pri slanju welcome e-maila:', err.message));
+  sendWelcomeEmail(customer, registerPromo()).catch((err) => console.error('Greška pri slanju welcome e-maila:', err.message));
   notifyOwner(res, customer, 'verified');
   startAuthenticatedSession(req, 'customerId', customer.id, (err) => {
     if (err) return next(err);
@@ -247,7 +248,7 @@ function handleOAuthLogin(req, res, next, provider, profile) {
   }
 
   if (isNew) {
-    sendWelcomeEmail(customer).catch((err) => console.error('Greška pri slanju welcome e-maila:', err.message));
+    sendWelcomeEmail(customer, registerPromo()).catch((err) => console.error('Greška pri slanju welcome e-maila:', err.message));
     notifyOwner(res, customer, 'google');
   }
   startAuthenticatedSession(req, 'customerId', customer.id, (err) => {

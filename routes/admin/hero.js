@@ -5,6 +5,7 @@ const { homeRenderData } = require('../public');
 const { removeUploadedFile } = require('../../config/paths');
 const Hero = require('../../models/Hero');
 const HomeSections = require('../../models/HomeSections');
+const { focusFromBody, videoFocusFromBody } = require('../../config/heroFocus');
 const { heroUpload, processHeroUploads } = require('../../middleware/heroUpload');
 
 router.get('/pocetna', (req, res) => {
@@ -46,6 +47,9 @@ router.post(
         cta_text: req.body.cta_text || '',
         media_type: req.body.media_type === 'video' ? 'video' : 'images',
         images: [...current.images.filter((img) => keep.includes(img)), ...newImages],
+        focus: focusFromBody(req.body, current.images.filter((img) => keep.includes(img)), newImages, current.focus),
+        video_focus: videoFocusFromBody(req.body) === undefined ? current.video_focus : videoFocusFromBody(req.body),
+        // Novi video se u pregledu ne prikazuje (prevelik za ugradnju); vidi se trenutni.
         video_url: req.body.removeVideo === '1' ? '' : current.video_url
       };
       const sections = {};
@@ -82,20 +86,22 @@ router.post(
   (req, res) => {
     const current = Hero.get();
 
-    const keepImages = Array.isArray(req.body.keepImages)
-      ? req.body.keepImages
-      : req.body.keepImages
-      ? [req.body.keepImages]
-      : [];
+    // Zadržavaju se samo slike koje hero stvarno ima.
+    const keepImages = [].concat(req.body.keepImages || []).filter((img) => current.images.includes(img));
 
     current.images.filter((img) => !keepImages.includes(img)).forEach(removeUploadedFile);
 
     const images = [...keepImages, ...req.uploadedHeroImages];
+    const focus = focusFromBody(req.body, keepImages, req.uploadedHeroImages, current.focus);
 
     let video_url = current.video_url;
+    const chosenVideoFocus = videoFocusFromBody(req.body);
+    let video_focus = chosenVideoFocus === undefined ? current.video_focus : chosenVideoFocus;
     if (req.uploadedHeroVideo) {
       removeUploadedFile(video_url);
       video_url = req.uploadedHeroVideo;
+      // Novi video bez izabrane tačke počinje od sredine.
+      if (chosenVideoFocus === undefined) video_focus = null;
     } else if (req.body.removeVideo === '1') {
       removeUploadedFile(video_url);
       video_url = '';
@@ -108,7 +114,9 @@ router.post(
       cta_text: req.body.cta_text || '',
       media_type: req.body.media_type === 'video' ? 'video' : 'images',
       images,
-      video_url
+      video_url,
+      focus,
+      video_focus: video_url ? video_focus : null
     });
 
     HomeSections.SECTION_KEYS.forEach((key) => {

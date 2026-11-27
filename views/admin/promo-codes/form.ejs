@@ -66,6 +66,19 @@
         Aktivan
       </label>
     </div>
+
+    <div class="form-row full">
+      <label>Pošalji ovaj kod u mailu</label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="mail_register" <%= mails.register ? 'checked' : '' %>>
+        Pošalji ovaj kod u mailu dobrodošlice nakon registracije
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="mail_newsletter" <%= mails.newsletter ? 'checked' : '' %>>
+        Pošalji ovaj kod u mailu dobrodošlice nakon prijave na newsletter
+      </label>
+      <small>U svakom mailu može biti samo jedan kod, pa ovaj zamjenjuje prethodni. Mail sam napiše iznos popusta, za koga važi i do kad. Ako kod nije aktivan, obrisan je ili je istekao, mail se šalje bez koda.</small>
+    </div>
   </div>
 
   <button type="submit" class="btn btn-primary">Sačuvaj</button>

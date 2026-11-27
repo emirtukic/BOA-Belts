@@ -13,6 +13,8 @@ const { SITE_URL, CHAT_NUMBER } = require('./config/site');
 const { formatDate } = require('./config/format');
 const { PALETTE, swatchFor } = require('./config/colors');
 const { itemOptions } = require('./config/waist');
+const { getShippingPrice, priceText } = require('./config/pricing');
+const { focusStyle } = require('./config/heroFocus');
 const { trackingInfo } = require('./config/carriers');
 const { SqliteSessionStore } = require('./config/sessionStore');
 const { runSeed } = require('./db/seed');
@@ -54,6 +56,8 @@ app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS) || 1);
 // Vrijednosti za greske koje nastanu prije nego sto middleware ispod postavi prave.
 Object.assign(app.locals, {
   formatDate,
+  priceText,
+  focusStyle,
   swatchFor,
   colorPalette: PALETTE,
   itemOptions,
@@ -154,6 +158,8 @@ app.use((req, res, next) => {
   res.locals.sitePopup = Popup.findActive();
   res.locals.newsletterTexts = getNewsletterTexts();
   res.locals.navCategories = Category.all();
+  // Poštarina iz Admin > Poštarina, za sve tekstove na sajtu.
+  res.locals.shippingPrice = getShippingPrice();
   res.locals.menuPages = { header: Page.menu('header'), footer: Page.menu('footer') };
   res.locals.noindex =
     process.env.SITE_NOINDEX === 'true' || /^\/(korpa|narudzba|nalog|admin|newsletter)/.test(req.path);
@@ -193,6 +199,8 @@ app.use('/admin/proizvodi', requireAdmin, require('./routes/admin/products'));
 app.use('/admin/narudzbe', requireAdmin, require('./routes/admin/orders'));
 app.use('/admin/statistika', requireAdmin, require('./routes/admin/stats'));
 app.use('/admin/mjerenje-struka', requireAdmin, require('./routes/admin/waist'));
+app.use('/admin/postarina', requireAdmin, require('./routes/admin/shipping'));
+app.use('/admin/mailovi', requireAdmin, require('./routes/admin/mails'));
 app.use('/admin/korisnici', requireAdmin, require('./routes/admin/customers'));
 app.use('/admin/podsjetnici', requireAdmin, require('./routes/admin/reminders'));
 app.use('/', require('./routes/customPages'));

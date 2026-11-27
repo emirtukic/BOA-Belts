@@ -3,6 +3,10 @@ const router = express.Router();
 const PromoCode = require('../../models/PromoCode');
 const Order = require('../../models/Order');
 const { AUDIENCES, AUDIENCE_LABELS, DEFAULT_NEW_CUSTOMER_DAYS } = require('../../config/promoRules');
+const { mailsForCode, setMailsForCode } = require('../../config/newsletterTexts');
+
+// Kvačice "Pošalji ovaj kod u mailu dobrodošlice" (registracija / newsletter).
+const mailsFromBody = (body) => ({ register: body.mail_register === 'on', newsletter: body.mail_newsletter === 'on' });
 
 function parseFormBody(body) {
   return {
@@ -21,11 +25,11 @@ function parseFormBody(body) {
 }
 
 router.get('/', (req, res) => {
-  res.render('admin/promo-codes/list', { title: 'Promo kodovi - Admin', promoCodes: PromoCode.all(), audienceLabels: AUDIENCE_LABELS });
+  res.render('admin/promo-codes/list', { title: 'Promo kodovi - Admin', promoCodes: PromoCode.all(), mailsForCode, audienceLabels: AUDIENCE_LABELS });
 });
 
 router.get('/novi', (req, res) => {
-  res.render('admin/promo-codes/form', { title: 'Novi promo kod - Admin', promoCode: null, audiences: AUDIENCES, defaultDays: DEFAULT_NEW_CUSTOMER_DAYS });
+  res.render('admin/promo-codes/form', { title: 'Novi promo kod - Admin', promoCode: null, mails: mailsForCode(null), audiences: AUDIENCES, defaultDays: DEFAULT_NEW_CUSTOMER_DAYS });
 });
 
 function validationError(data) {
@@ -44,6 +48,7 @@ router.post('/', (req, res) => {
   }
   try {
     const promo = PromoCode.create(data);
+    setMailsForCode(promo.code, promo.code, mailsFromBody(req.body));
     req.flash('success', `Promo kod "${promo.code}" je sačuvan.`);
     res.redirect('/admin/promo-kodovi');
   } catch (err) {
@@ -67,7 +72,7 @@ router.get('/:id', (req, res) => {
 router.get('/:id/izmijeni', (req, res) => {
   const promoCode = PromoCode.findById(req.params.id);
   if (!promoCode) return res.redirect('/admin/promo-kodovi');
-  res.render('admin/promo-codes/form', { title: 'Izmijeni promo kod - Admin', promoCode, audiences: AUDIENCES, defaultDays: DEFAULT_NEW_CUSTOMER_DAYS });
+  res.render('admin/promo-codes/form', { title: 'Izmijeni promo kod - Admin', promoCode, mails: mailsForCode(promoCode.code), audiences: AUDIENCES, defaultDays: DEFAULT_NEW_CUSTOMER_DAYS });
 });
 
 router.put('/:id', (req, res) => {
@@ -78,7 +83,9 @@ router.put('/:id', (req, res) => {
     return res.redirect(`/admin/promo-kodovi/${req.params.id}/izmijeni`);
   }
   try {
+    const before = PromoCode.findById(req.params.id);
     const promo = PromoCode.update(req.params.id, data);
+    setMailsForCode(before ? before.code : promo.code, promo.code, mailsFromBody(req.body));
     req.flash('success', `Promo kod "${promo.code}" je ažuriran.`);
     res.redirect('/admin/promo-kodovi');
   } catch (err) {
@@ -88,7 +95,9 @@ router.put('/:id', (req, res) => {
 });
 
 router.delete('/:id', (req, res) => {
+  const promo = PromoCode.findById(req.params.id);
   PromoCode.delete(req.params.id);
+  if (promo) setMailsForCode(promo.code, promo.code, {});
   req.flash('success', 'Promo kod je obrisan.');
   res.redirect('/admin/promo-kodovi');
 });

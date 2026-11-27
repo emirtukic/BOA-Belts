@@ -29,9 +29,9 @@
     100% { opacity: 0; }
   }
   @keyframes home-hero-zoom {
-    0% { transform: scale(1.1); }
-    <%= heroFadeOut %>% { transform: scale(1); }
-    100% { transform: scale(1); }
+    0% { transform: scale(calc(1.1 * var(--hero-z, 1))); }
+    <%= heroFadeOut %>% { transform: scale(var(--hero-z, 1)); }
+    100% { transform: scale(var(--hero-z, 1)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .home-hero-slide { animation: none; }
@@ -42,12 +42,12 @@
 <section class="home-hero">
   <div class="home-hero-media">
     <% if (heroIsVideo) { %>
-      <video class="home-hero-slide is-static" autoplay muted loop playsinline>
+      <video class="home-hero-slide is-static" style="<%= focusStyle(hero.video_focus) %>" autoplay muted loop playsinline>
         <source src="<%= hero.video_url %>">
       </video>
     <% } else { %>
       <% heroImages.forEach(function(img, idx) { %>
-        <img class="home-hero-slide<%= heroImages.length === 1 ? ' is-static' : '' %>" style="animation-delay:<%= idx * heroSlideSeconds %>s" src="<%= img %>" alt="<%= idx === 0 ? 'Ručno rađeni kožni kaiševi Boa Belts' : '' %>" <%- idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %> decoding="async">
+        <img class="home-hero-slide<%= heroImages.length === 1 ? ' is-static' : '' %>" style="animation-delay:<%= idx * heroSlideSeconds %>s; <%= focusStyle((hero.focus || {})[img]) %>" src="<%= img %>" alt="<%= idx === 0 ? 'Ručno rađeni kožni kaiševi Boa Belts' : '' %>" <%- idx === 0 ? 'fetchpriority="high"' : 'loading="lazy"' %> decoding="async">
       <% }) %>
     <% } %>
   </div>

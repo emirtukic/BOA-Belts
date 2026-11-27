@@ -76,6 +76,7 @@
     </div>
 
     <%- include('../../partials/image-manager', {
+      crops: imageCrops,
       images: product ? product.images : [],
       imageColors: product ? product.imageColors : {},
       colors: product ? product.colors : []
@@ -84,10 +85,11 @@
     <div class="form-row full">
       <label>Dodaj nove slike</label>
       <label class="image-upload-dropzone">
-        <input type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <input type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp" multiple hidden data-crop>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
         <span class="dropzone-label">Klikni da dodaš slike ili ih prevuci ovdje</span>
       </label>
+      <small>Nakon izbora za svaku sliku se otvori prozor "Namjesti sliku". Okvir je isti oblik kao kartica proizvoda u kolekciji.</small>
     </div>
 
     <div class="form-row full">
@@ -119,5 +121,7 @@
   <button type="submit" class="btn btn-primary">Sačuvaj proizvod</button>
   <a href="/admin/proizvodi" class="btn btn-outline">Otkaži</a>
 </form>
+
+<script src="/js/admin-crop.js?v=1" defer></script>
 
 <%- include('../../partials/admin-footer') %>

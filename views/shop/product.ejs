@@ -174,7 +174,7 @@
               <span class="faq-icon"></span>
             </button>
             <div class="faq-answer">
-              <p>Proizvod izrađujemo po narudžbi. Nakon izrade dostava širom Bosne i Hercegovine traje 3-4 radna dana, a poštarina iznosi <%= shippingPrice.toFixed(2) %> KM. Plaćate pouzećem prilikom preuzimanja.</p>
+              <p>Proizvod izrađujemo po narudžbi. Nakon izrade dostava širom Bosne i Hercegovine traje 3-4 radna dana, <%= shippingPrice ? 'a poštarina iznosi ' + priceText(shippingPrice) : 'a dostava je besplatna' %>. Plaćate pouzećem prilikom preuzimanja.</p>
             </div>
           </div>
         </div>

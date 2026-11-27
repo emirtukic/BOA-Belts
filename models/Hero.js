@@ -8,7 +8,10 @@ const DEFAULT_HERO = {
   media_type: 'images',
   // Fotografije gdje je model desno, da tekst lijevo ostane citljiv.
   images: ['/images/revija/8J3A0644.webp', '/images/revija/8J3A0634.webp', '/images/hero/hero-2.webp'],
-  video_url: ''
+  video_url: '',
+  // Tačka koja ostaje vidljiva i zum, po slici, i za video (vidi config/heroFocus.js).
+  focus: {},
+  video_focus: null
 };
 
 const Hero = {

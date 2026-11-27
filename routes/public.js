@@ -16,7 +16,7 @@ const { subscribeWithWelcome } = require('../config/newsletter');
 const { cleanText, isValidEmail } = require('../config/format');
 const { jsonLd, storeSchema } = require('../config/seo');
 const { CONTACT_EMAIL } = require('../config/site');
-const { SHIPPING_PRICE_KM } = require('../config/pricing');
+const { getShippingPrice } = require('../config/pricing');
 
 // Pocetna: lifestyle fotografije za kategorije koje ih imaju; ostale dobijaju
 // sliku svog prvog proizvoda.
@@ -259,7 +259,7 @@ router.post('/newsletter/odjava', (req, res) => {
 
 router.get('/uslovi-koristenja', (req, res) => {
   res.render('legal/uslovi-koristenja', {
-    shippingPrice: SHIPPING_PRICE_KM,
+    shippingPrice: getShippingPrice(),
     title: 'Uslovi korištenja - Boa Belts',
     description: 'Uslovi korištenja web prodavnice Boa Belts: narudžba, cijene, plaćanje pouzećem i dostava.'
   });

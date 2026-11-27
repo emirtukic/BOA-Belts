@@ -4,7 +4,7 @@ const Product = require('../models/Product');
 const Category = require('../models/Category');
 const { getWaistSettings, DETAIL_PALETTE } = require('../config/waist');
 const DETAIL_SWATCHES = Object.fromEntries(DETAIL_PALETTE.map((c) => [c.name, c.hex]));
-const { SHIPPING_PRICE_KM } = require('../config/pricing');
+const { getShippingPrice } = require('../config/pricing');
 const { jsonLd, productSchema, breadcrumbSchema, metaExcerpt } = require('../config/seo');
 
 router.get('/api/pretraga', (req, res) => {
@@ -89,7 +89,7 @@ router.get('/kolekcija/:slug', (req, res) => {
     categories: Category.all(),
     waist: getWaistSettings(),
     detailSwatches: DETAIL_SWATCHES,
-    shippingPrice: SHIPPING_PRICE_KM
+    shippingPrice: getShippingPrice()
   });
 });
 

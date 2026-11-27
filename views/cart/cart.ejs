@@ -53,7 +53,7 @@
           <strong><%= total.toFixed(2) %> KM</strong>
         </div>
       </div>
-      <p class="text-center" style="color:#6a6a6a; font-size:0.85rem;">Poštarina se dodaje u sljedećem koraku.</p>
+      <p class="text-center" style="color:#6a6a6a; font-size:0.85rem;"><%= shippingPrice ? 'Poštarina (' + priceText(shippingPrice) + ') se dodaje u sljedećem koraku.' : 'Dostava je besplatna.' %></p>
 
       <div class="text-center">
         <a href="/narudzba" class="btn btn-primary">Završite narudžbu</a>

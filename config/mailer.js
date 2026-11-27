@@ -2,8 +2,11 @@ const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
 const { renderEmailShell, button, itemsTable, orderTotalsTable, promoCodeBox } = require('./emailTemplate');
+const { getTemplate, fillText, renderBody, renderFooter } = require('./mailTemplates');
+const { DEFAULT_NEW_CUSTOMER_DAYS } = require('./promoRules');
 const { trackingInfo } = require('./carriers');
-const { SITE_URL, CONTACT_EMAIL, CHAT_NUMBER } = require('./site');
+const { getShippingPrice } = require('./pricing');
+const { SITE_URL, CONTACT_EMAIL } = require('./site');
 const { escapeHtml: esc } = require('./format');
 const NewsletterSubscriber = require('../models/NewsletterSubscriber');
 
@@ -54,6 +57,8 @@ function getTransporter() {
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT) || 587,
     secure: Number(process.env.SMTP_PORT) === 465,
+    // Lokalni test sa lažnim SMTP serverom (bez TLS certifikata).
+    ...(process.env.SMTP_INSECURE === 'true' && process.env.NODE_ENV !== 'production' ? { ignoreTLS: true } : {}),
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS
@@ -79,9 +84,10 @@ function writePreview({ to, subject, html }) {
   fs.writeFileSync(path.join(PREVIEW_DIR, name), meta + html);
 }
 
-async function send({ to, subject, bodyHtml, preheader, replyTo, headers, footerHtml }) {
+async function send({ to, subject, bodyHtml, preheader, replyTo, headers, footerHtml, contactHtml = renderFooter() }) {
+  const html = renderEmailShell({ preheader, bodyHtml, footerHtml, contactHtml });
   if (PREVIEW_DIR) {
-    writePreview({ to, subject, html: renderEmailShell({ preheader, bodyHtml, footerHtml }) });
+    writePreview({ to, subject, html });
     return;
   }
   const t = getTransporter();
@@ -95,149 +101,96 @@ async function send({ to, subject, bodyHtml, preheader, replyTo, headers, footer
     replyTo,
     headers,
     text: htmlToText(bodyHtml),
-    html: renderEmailShell({ preheader, bodyHtml, footerHtml })
+    html
   });
+}
+
+// Sastavlja mail iz teksta koji admin uređuje (Admin > Mailovi).
+function compose(template, vars = {}, blocks = {}) {
+  return {
+    subject: fillText(template.subject, vars).replace(/\s+/g, ' ').trim(),
+    preheader: fillText(template.preheader, vars),
+    bodyHtml: renderBody(template, vars, blocks)
+  };
+}
+
+const ownerEmail = () => process.env.CONTACT_TO_EMAIL || CONTACT_EMAIL;
+const telHref = (phone) => esc(String(phone || '').replace(/[^\d+]/g, ''));
+const detailRow = (label, value) => `<p style="margin:0 0 6px;"><strong>${label}:</strong> ${value || '-'}</p>`;
+
+function inquiryBlock({ name, email, phone, message }) {
+  return `
+    ${detailRow('Ime', esc(name))}
+    ${detailRow('E-mail', `<a href="mailto:${esc(email)}" style="color:#111111;">${esc(email)}</a>`)}
+    ${detailRow('Telefon', phone ? `<a href="tel:${telHref(phone)}" style="color:#111111;">${esc(phone)}</a>` : '')}
+    <p style="margin:16px 0 6px;"><strong>Poruka:</strong></p>
+    <p style="margin:0 0 14px; white-space:pre-wrap; background:#f6f2ed; border-radius:8px; padding:14px 16px;">${esc(message)}</p>`;
 }
 
 async function sendContactEmail({ name, email, phone, message }) {
-  const to = process.env.CONTACT_TO_EMAIL || CONTACT_EMAIL;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Novi upit sa sajta</h2>
-    <p style="margin:0 0 6px;"><strong>Ime:</strong> ${esc(name)}</p>
-    <p style="margin:0 0 6px;"><strong>E-mail:</strong> <a href="mailto:${esc(email)}" style="color:#111111;">${esc(email)}</a></p>
-    <p style="margin:0 0 6px;"><strong>Telefon:</strong> ${phone ? `<a href="tel:${esc(phone.replace(/[^\d+]/g, ''))}" style="color:#111111;">${esc(phone)}</a>` : '-'}</p>
-    <p style="margin:16px 0 6px;"><strong>Poruka:</strong></p>
-    <p style="margin:0; white-space:pre-wrap; background:#f6f2ed; border-radius:8px; padding:14px 16px;">${esc(message)}</p>
-    <p style="margin:20px 0 0; font-size:13px; color:#6a6a6a;">Kliknite "Odgovori" u svom mailu - odgovor ide direktno kupcu.</p>
-  `;
+  const mail = compose(getTemplate('upit'), { ime: name }, { upit: inquiryBlock({ name, email, phone, message }) });
   // "Odgovori" u mail klijentu ide direktno kupcu, a ne nama samima.
-  await send({ to, subject: `Novi upit sa sajta - ${name}`, bodyHtml, preheader: `Upit od ${name}`, replyTo: email });
+  await send({ to: ownerEmail(), ...mail, replyTo: email });
 }
 
-// Obavijest vlasniku: novi nalog (registrovan / potvrdjen / preko Google-a).
-const NEW_CUSTOMER_STAGES = {
-  registered: {
-    title: 'Nova registracija',
-    note: 'Kupac je napravio nalog. Nalog postaje aktivan kad kupac potvrdi e-mail adresu.'
-  },
-  verified: { title: 'Kupac je potvrdio nalog', note: 'Kupac je potvrdio e-mail adresu i nalog je aktivan.' },
-  google: { title: 'Nova registracija preko Google-a', note: 'Kupac je napravio nalog preko Google-a; e-mail je već potvrđen.' }
-};
+// Obavijest vlasniku: novi nalog (registrovan / potvrđen / preko Google-a).
+const NEW_CUSTOMER_TEMPLATES = { registered: 'novi-kupac', verified: 'kupac-potvrdio', google: 'novi-kupac-google' };
+
+function customerBlock(customer) {
+  return `
+    ${detailRow('Ime', esc(customer.name))}
+    ${detailRow('E-mail', `<a href="mailto:${esc(customer.email)}" style="color:#111111;">${esc(customer.email)}</a>`)}
+    ${detailRow('Telefon', customer.phone ? `<a href="tel:${telHref(customer.phone)}" style="color:#111111;">${esc(customer.phone)}</a>` : '')}
+    ${detailRow('Grad', esc(customer.city))}
+    ${detailRow('Newsletter', customer.newsletter_opt_in || customer.newsletterOptIn ? 'Da' : 'Ne')}`;
+}
 
 async function sendNewCustomerNotificationEmail(customer, stage, adminUrl) {
-  const info = NEW_CUSTOMER_STAGES[stage] || NEW_CUSTOMER_STAGES.registered;
-  const to = process.env.CONTACT_TO_EMAIL || CONTACT_EMAIL;
-  const row = (label, value) => `<p style="margin:0 0 6px;"><strong>${label}:</strong> ${value || '-'}</p>`;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">${info.title}</h2>
-    ${row('Ime', esc(customer.name))}
-    ${row('E-mail', `<a href="mailto:${esc(customer.email)}" style="color:#111111;">${esc(customer.email)}</a>`)}
-    ${row('Telefon', customer.phone ? `<a href="tel:${esc(String(customer.phone).replace(/[^\d+]/g, ''))}" style="color:#111111;">${esc(customer.phone)}</a>` : '')}
-    ${row('Grad', esc(customer.city))}
-    ${row('Newsletter', customer.newsletter_opt_in || customer.newsletterOptIn ? 'Da' : 'Ne')}
-    <p style="margin:16px 0 0; font-size:13px; color:#6a6a6a;">${info.note}</p>
-    ${adminUrl ? button('Pogledajte kupce u adminu', adminUrl) : ''}
-  `;
-  await send({
-    to,
-    subject: `${info.title} - ${customer.name}`,
-    replyTo: customer.email,
-    bodyHtml,
-    preheader: `${info.title}: ${customer.name}, ${customer.email}`
-  });
+  const template = getTemplate(NEW_CUSTOMER_TEMPLATES[stage] || NEW_CUSTOMER_TEMPLATES.registered);
+  const blocks = { podaci_kupca: customerBlock(customer), dugme: adminUrl ? button(esc(template.buttonLabel), esc(adminUrl)) : '' };
+  await send({ to: ownerEmail(), replyTo: customer.email, ...compose(template, { ime: customer.name }, blocks) });
 }
 
 async function sendVerificationEmail(customer, verifyUrl) {
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Potvrdite svoju e-mail adresu</h2>
-    <p style="margin:0 0 8px;">Zdravo ${esc(customer.name)},</p>
-    <p style="margin:0;">Hvala što ste se registrovali na Boa Belts. Kliknite na dugme ispod da potvrdite svoju e-mail adresu i aktivirate nalog.</p>
-    ${button('Potvrdite e-mail', verifyUrl)}
-    <p style="margin:0; font-size:13px; color:#6a6a6a;">Ako niste vi tražili kreiranje naloga, slobodno ignorišite ovaj e-mail.</p>
-  `;
-  await send({
-    to: customer.email,
-    subject: 'Potvrdite svoj nalog - Boa Belts',
-    bodyHtml,
-    preheader: 'Samo još jedan korak do aktivacije naloga'
-  });
+  const template = getTemplate('potvrda-naloga');
+  await send({ to: customer.email, ...compose(template, { ime: customer.name }, { dugme: button(esc(template.buttonLabel), esc(verifyUrl)) }) });
 }
 
-async function sendWelcomeEmail(customer) {
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Dobrodošli, ${esc(customer.name)}!</h2>
-    <p style="margin:0 0 16px;">Vaš nalog na Boa Belts je uspješno kreiran. Sada možete pratiti svoje narudžbe, čuvati podatke za dostavu i brže naručivati.</p>
-    <p style="margin:0;">Hvala što ste dio naše priče i ručno rađenih kožnih dodataka iz Travnika.</p>
-    ${button('Pogledajte kolekciju', `${SITE_URL}/kolekcija`)}
-  `;
-  await send({
-    to: customer.email,
-    subject: 'Dobrodošli u Boa Belts',
-    bodyHtml,
-    preheader: 'Vaš nalog je uspješno kreiran'
-  });
+// Promo kod u mailu dobrodošlice: iznos, za koga važi i do kad.
+function promoBlock(promo, intro) {
+  if (!promo) return '';
+  const discount = promo.type === 'percent' ? `${promo.value}%` : `${Number(promo.value).toFixed(2)} KM`;
+  const notes = ['Kod unesite u polje "Promo kod" pri završetku narudžbe.'];
+  if (promo.audience === 'prva_narudzba') notes.push('Važi za prvu narudžbu.');
+  if (promo.audience === 'novi_korisnici') {
+    notes.push(`Važi za prijavljene korisnike, ${promo.new_customer_days || DEFAULT_NEW_CUSTOMER_DAYS} dana od otvaranja naloga.`);
+  }
+  if (promo.expires_at) notes.push(`Ističe ${promo.expires_at.slice(0, 10).split('-').reverse().join('.')}.`);
+  return `${intro ? `<p style="margin:16px 0 0;">${esc(fillText(intro, { popust: discount }))}</p>` : ''}${promoCodeBox(promo.code)}<p style="margin:0 0 14px; font-size:13px; color:#6a6a6a;">${notes.join(' ')}</p>`;
+}
+
+const collectionButton = (template) => button(esc(template.buttonLabel), `${SITE_URL}/kolekcija`);
+
+async function sendWelcomeEmail(customer, promo = null) {
+  const template = getTemplate('dobrodoslica');
+  const blocks = { dugme: collectionButton(template), promo_kod: promoBlock(promo, template.promoIntro) };
+  await send({ to: customer.email, ...compose(template, { ime: customer.name }, blocks) });
 }
 
 async function sendPasswordResetEmail(customer, resetUrl) {
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Zaboravili ste lozinku?</h2>
-    <p style="margin:0 0 8px;">Zdravo ${esc(customer.name)},</p>
-    <p style="margin:0;">Kliknite na dugme ispod da postavite novu lozinku. Link vrijedi 1 sat.</p>
-    ${button('Postavite novu lozinku', resetUrl)}
-    <p style="margin:0; font-size:13px; color:#6a6a6a;">Ako niste vi tražili promjenu lozinke, slobodno ignorišite ovaj e-mail.</p>
-  `;
-  await send({
-    to: customer.email,
-    subject: 'Resetovanje lozinke - Boa Belts',
-    bodyHtml,
-    preheader: 'Postavite novu lozinku za vaš nalog'
-  });
+  const template = getTemplate('nova-lozinka');
+  await send({ to: customer.email, ...compose(template, { ime: customer.name }, { dugme: button(esc(template.buttonLabel), esc(resetUrl)) }) });
 }
 
-async function sendOrderConfirmationEmail(order) {
-  const to = order.customer_email;
-  if (!to) return;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Hvala na narudžbi, ${esc(order.customer_name)}!</h2>
-    <p style="margin:0 0 6px;">Vaša narudžba <strong>#${order.id}</strong> je uspješno primljena i uskoro krećemo u izradu.</p>
-    <p style="margin:0 0 20px; color:#4b4b4b;">Plaćanje: pouzećem prilikom preuzimanja.</p>
-    ${itemsTable(order.items)}
-    ${orderTotalsTable(order)}
-    <p style="margin:24px 0 0; color:#4b4b4b; font-size:13px;">Dostava na: ${esc(order.address)}, ${esc(order.city)}<br>Telefon: ${esc(order.phone)}</p>
-    <p style="margin:24px 0 0;">Vašu narudžbu sada izrađujemo. Kad je pošaljemo, javit ćemo vam e-mailom broj pošiljke, a dostava širom BiH tada traje 3-4 radna dana.</p>
-    <p style="margin:12px 0 0;">Imate pitanje? Odgovorite na ovaj e-mail ili nam pišite na <a href="https://wa.me/${CHAT_NUMBER}" style="color:#9a7048;">WhatsApp</a>.</p>
-  `;
-  await send({
-    to,
-    subject: `Potvrda narudžbe #${order.id} - Boa Belts`,
-    bodyHtml,
-    preheader: `Vaša narudžba #${order.id} je primljena`
-  });
-}
+const orderVars = (order) => ({
+  ime: order.customer_name,
+  broj: order.id,
+  adresa: `${order.address}, ${order.city}`,
+  telefon: order.phone,
+  ukupan_iznos: `${Number(order.total_km).toFixed(2)} KM`
+});
 
-async function sendOrderNotificationEmail(order) {
-  const to = process.env.CONTACT_TO_EMAIL || CONTACT_EMAIL;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Nova narudžba #${order.id}</h2>
-    <p style="margin:0 0 6px;"><strong>Kupac:</strong> ${esc(order.customer_name)}</p>
-    <p style="margin:0 0 6px;"><strong>E-mail:</strong> <a href="mailto:${esc(order.email)}" style="color:#111111;">${esc(order.email)}</a></p>
-    <p style="margin:0 0 6px;"><strong>Telefon:</strong> <a href="tel:${esc(String(order.phone).replace(/[^\d+]/g, ''))}" style="color:#111111;">${esc(order.phone)}</a></p>
-    <p style="margin:0 0 6px;"><strong>Adresa:</strong> ${esc(order.address)}, ${esc(order.city)}</p>
-    ${order.notes ? `<p style="margin:0 0 6px;"><strong>Napomena:</strong> ${esc(order.notes)}</p>` : ''}
-    ${itemsTable(order.items)}
-    ${orderTotalsTable(order)}
-    ${button('Otvorite narudžbu u adminu', `${order.adminUrl}`)}
-  `;
-  await send({
-    to,
-    subject: `Nova narudžba #${order.id} - ${order.customer_name}`,
-    replyTo: order.email || undefined,
-    bodyHtml,
-    preheader: `Nova narudžba od ${order.customer_name}, ${order.total_km.toFixed(2)} KM`
-  });
-}
-
-// Okvir sa kurirom, brojem posiljke i dugmetom za pracenje.
+// Okvir sa kurirom, brojem pošiljke i dugmetom za praćenje.
 function trackingBlock(order) {
   const info = trackingInfo(order);
   if (!info) return '';
@@ -252,75 +205,45 @@ function trackingBlock(order) {
     </td></tr></table>`;
 }
 
-async function sendOrderShippedEmail(order) {
-  const to = order.customer_email;
-  if (!to) return;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Vaša narudžba je poslana!</h2>
-    <p style="margin:0 0 16px;">Zdravo ${esc(order.customer_name)}, narudžba <strong>#${order.id}</strong> je upravo poslana na adresu:</p>
-    <p style="margin:0 0 20px; color:#4b4b4b;">${esc(order.address)}, ${esc(order.city)}</p>
-    ${trackingBlock(order)}
-    ${itemsTable(order.items)}
-    <p style="margin:20px 0 0;">Hvala što ste odabrali Boa Belts. Javite nam se ako imate bilo kakvo pitanje.</p>
-  `;
-  await send({
-    to,
-    subject: `Narudžba #${order.id} je poslana - Boa Belts`,
-    bodyHtml,
-    preheader: `Narudžba #${order.id} je na putu ka vama`
-  });
+const orderBlocks = (order) => ({
+  stavke: itemsTable(order.items),
+  iznosi: orderTotalsTable(order),
+  pracenje: trackingBlock(order),
+  podaci_kupca: `
+    ${detailRow('Kupac', esc(order.customer_name))}
+    ${detailRow('E-mail', order.email ? `<a href="mailto:${esc(order.email)}" style="color:#111111;">${esc(order.email)}</a>` : '')}
+    ${detailRow('Telefon', `<a href="tel:${telHref(order.phone)}" style="color:#111111;">${esc(order.phone)}</a>`)}
+    ${detailRow('Adresa', `${esc(order.address)}, ${esc(order.city)}`)}
+    ${order.notes ? detailRow('Napomena', esc(order.notes)) : ''}`
+});
+
+async function sendOrderMail(templateId, order) {
+  if (!order.customer_email) return;
+  await send({ to: order.customer_email, ...compose(getTemplate(templateId), orderVars(order), orderBlocks(order)) });
 }
+
+const sendOrderConfirmationEmail = (order) => sendOrderMail('narudzba', order);
+
+async function sendOrderNotificationEmail(order) {
+  const template = getTemplate('nova-narudzba');
+  const blocks = { ...orderBlocks(order), dugme: button(esc(template.buttonLabel), esc(order.adminUrl || `${SITE_URL}/admin/narudzbe`)) };
+  await send({ to: ownerEmail(), replyTo: order.email || undefined, ...compose(template, orderVars(order), blocks) });
+}
+
+const sendOrderShippedEmail = (order) => sendOrderMail('poslano', order);
 
 async function sendTrackingUpdateEmail(order) {
-  const to = order.customer_email;
-  if (!to || !order.tracking_number) return;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Broj za praćenje vaše narudžbe</h2>
-    <p style="margin:0 0 16px;">Zdravo ${esc(order.customer_name)}, evo podataka za praćenje narudžbe <strong>#${order.id}</strong>:</p>
-    ${trackingBlock(order)}
-    <p style="margin:0;">Javite nam se ako imate bilo kakvo pitanje.</p>
-  `;
-  await send({
-    to,
-    subject: `Praćenje narudžbe #${order.id} - Boa Belts`,
-    bodyHtml,
-    preheader: `Broj pošiljke: ${order.tracking_number}`
-  });
+  if (order.tracking_number) await sendOrderMail('pracenje', order);
 }
 
-async function sendOrderCancelledEmail(order) {
-  const to = order.customer_email;
-  if (!to) return;
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Narudžba #${order.id} je otkazana</h2>
-    <p style="margin:0 0 16px;">Zdravo ${esc(order.customer_name)}, vaša narudžba <strong>#${order.id}</strong> je otkazana i neće biti poslana.</p>
-    ${itemsTable(order.items)}
-    <p style="margin:20px 0 0;">Ako mislite da je došlo do greške ili imate pitanje, javite nam se na <a href="mailto:${CONTACT_EMAIL}" style="color:#9a7048;">${CONTACT_EMAIL}</a>.</p>
-  `;
-  await send({
-    to,
-    subject: `Narudžba #${order.id} je otkazana - Boa Belts`,
-    bodyHtml,
-    preheader: `Narudžba #${order.id} je otkazana`
-  });
-}
+const sendOrderCancelledEmail = (order) => sendOrderMail('otkazano', order);
 
-async function sendNewsletterWelcomeEmail(email, promoCode) {
+// promo: aktivan promo kod (objekat) ili null.
+async function sendNewsletterWelcomeEmail(email, promo) {
   const { headers, footerHtml } = newsletterFooter(email);
-  const bodyHtml = `
-    <h2 style="margin:0 0 16px; color:#111111;">Dobrodošli u Boa Belts porodicu!</h2>
-    <p style="margin:0 0 8px;">Hvala što ste se prijavili na naš newsletter - sada ćete prvi saznati za nove kolekcije, priče iz radionice i posebne ponude.</p>
-    ${button('Pogledajte kolekciju', `${SITE_URL}/kolekcija`)}
-    ${promoCode ? `<p style="margin:16px 0 0;">Kao dobrodošlicu, evo promo koda koji možete iskoristiti pri narudžbi:</p>${promoCodeBox(promoCode)}<p style="margin:0; font-size:13px; color:#6a6a6a;">Kod unesite u polje "Promo kod" pri završetku narudžbe.</p>` : ''}
-  `;
-  await send({
-    to: email,
-    subject: 'Dobrodošli u Boa Belts newsletter',
-    bodyHtml,
-    preheader: promoCode ? 'Hvala na prijavi - evo vašeg promo koda' : 'Hvala na prijavi',
-    headers,
-    footerHtml
-  });
+  const template = getTemplate('newsletter');
+  const blocks = { dugme: collectionButton(template), promo_kod: promoBlock(promo, template.promoIntro) };
+  await send({ to: email, ...compose(template, {}, blocks), headers, footerHtml });
 }
 
 async function sendNewsletterCampaignEmail(to, subject, bodyHtml) {
@@ -328,7 +251,48 @@ async function sendNewsletterCampaignEmail(to, subject, bodyHtml) {
   await send({ to, subject, bodyHtml, preheader: subject, headers, footerHtml });
 }
 
+// Izmišljeni podaci za pregled i probni mail u adminu.
+function sampleMail(template) {
+  if (template.footer) return { subject: 'Podnožje mailova', preheader: '', bodyHtml: '<p style="margin:0;">Ovdje je tekst maila.</p>' };
+  const order = {
+    id: 123,
+    customer_name: 'Amina Primjer',
+    email: 'kupac@primjer.ba',
+    phone: '061 000 000',
+    address: 'Primjer ulica 1',
+    city: 'Travnik',
+    notes: '',
+    shipping_km: getShippingPrice(),
+    discount_km: 0,
+    tracking_carrier: 'bh-posta',
+    tracking_number: 'RB123456789BA',
+    items: [{ name: 'Kožni kaiš (primjer)', size: '85', color: null, detailColor: 'Zlatna', qty: 1, priceKm: 90 }]
+  };
+  order.total_km = 90 + order.shipping_km;
+  const customer = { name: order.customer_name, email: order.email, phone: order.phone, city: order.city, newsletter_opt_in: 1 };
+  return compose(template, orderVars(order), {
+    ...orderBlocks(order),
+    podaci_kupca: ['novi-kupac', 'kupac-potvrdio', 'novi-kupac-google'].includes(template.id) ? customerBlock(customer) : orderBlocks(order).podaci_kupca,
+    dugme: button(esc(template.buttonLabel || ''), SITE_URL || '#'),
+    promo_kod: promoBlock({ code: 'PRIMJER10', type: 'percent', value: 10 }, template.promoIntro),
+    upit: inquiryBlock({ name: order.customer_name, email: order.email, phone: order.phone, message: 'Zdravo, zanima me da li imate kaiš u smeđoj boji.' })
+  });
+}
+
+function previewMail(template) {
+  const mail = sampleMail(template);
+  const contactHtml = renderFooter(template.footer ? template : undefined);
+  return { subject: template.footer ? '' : mail.subject, html: renderEmailShell({ ...mail, contactHtml }) };
+}
+
+async function sendTestMail(template, to) {
+  const mail = sampleMail(template);
+  await send({ to, ...mail, subject: `[Proba] ${mail.subject}`, contactHtml: renderFooter(template.footer ? template : undefined) });
+}
+
 module.exports = {
+  previewMail,
+  sendTestMail,
   isConfigured,
   sendContactEmail,
   sendVerificationEmail,

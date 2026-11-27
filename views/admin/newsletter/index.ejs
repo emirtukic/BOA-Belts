@@ -27,7 +27,7 @@
         <small>Ako ga obrišeš, piše "Želim primati newsletter sa novim kolekcijama i ponudama".</small>
       </div>
       <div class="form-row">
-        <label for="nlCode">Promo kod u e-mailu dobrodošlice</label>
+        <label for="nlCode">Promo kod u e-mailu nakon prijave na newsletter</label>
         <select id="nlCode" name="welcomeCode">
           <option value="">Bez promo koda</option>
           <% promoCodes.forEach(function(p) { %>
@@ -36,7 +36,7 @@
             </option>
           <% }) %>
         </select>
-        <small>Novi pretplatnik dobija ovaj kod u e-mailu dobrodošlice, ako je kod aktivan i nije istekao. Kodove praviš u Promo kodovi.</small>
+        <small>Novi pretplatnik dobija ovaj kod u e-mailu dobrodošlice, ako je kod aktivan i nije istekao. Isto se pali i u Promo kodovi, gdje možeš uključiti i kod za mail nakon registracije.</small>
       </div>
       <button type="submit" class="btn btn-primary">Sačuvaj tekstove</button>
     </form>

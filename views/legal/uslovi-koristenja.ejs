@@ -18,7 +18,7 @@
     <p>Trudimo se da opisi, fotografije i cijene proizvoda na sajtu budu tačni i ažurni. Naši proizvodi su ručno rađeni, pa su moguća sitna odstupanja u boji, teksturi ili detaljima izrade u odnosu na fotografiju. To je prirodna karakteristika ručnog rada, a ne greška. Boju proizvoda birate na stranici proizvoda ili je dogovaramo s Vama nakon narudžbe. Sve cijene su izražene u konvertibilnim markama (KM) i važe u trenutku narudžbe. Zadržavamo pravo izmjene cijena i ponude bez prethodne najave, s tim da se izmjena ne odnosi na već potvrđene narudžbe.</p>
 
     <h3>3. Narudžba i plaćanje</h3>
-    <p>Narudžbu možete izvršiti direktno kroz sajt, dodavanjem proizvoda u korpu i popunjavanjem podataka za dostavu. Plaćanje je moguće isključivo pouzećem, kuriru prilikom preuzimanja pošiljke. Na cijenu proizvoda dodaje se poštarina od <%= shippingPrice.toFixed(2) %> KM. Narudžba se smatra prihvaćenom kada primite potvrdu narudžbe putem e-maila.</p>
+    <p>Narudžbu možete izvršiti direktno kroz sajt, dodavanjem proizvoda u korpu i popunjavanjem podataka za dostavu. Plaćanje je moguće isključivo pouzećem, kuriru prilikom preuzimanja pošiljke. <%= shippingPrice ? 'Na cijenu proizvoda dodaje se poštarina od ' + priceText(shippingPrice) + '.' : 'Dostava je besplatna.' %> Narudžba se smatra prihvaćenom kada primite potvrdu narudžbe putem e-maila.</p>
 
     <h3 id="dostava">4. Dostava</h3>
     <p>Dostavu vršimo putem kurirskih službi isključivo na teritoriji Bosne i Hercegovine. Proizvode izrađujemo po narudžbi, a nakon izrade dostava traje 3-4 radna dana. Kada pošaljemo vašu narudžbu, javit ćemo vam e-mailom broj pošiljke.</p>

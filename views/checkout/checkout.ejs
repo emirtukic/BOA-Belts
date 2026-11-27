@@ -45,6 +45,7 @@
             </div>
             <small id="promoMessage"></small>
             <input type="hidden" name="promo_code" id="promoCodeHidden">
+            <input type="hidden" name="shipping_seen" value="<%= shippingPrice %>">
           </div>
 
           <div class="form-row">
@@ -118,7 +119,7 @@
           </tr>
           <tr>
             <td>Poštarina</td>
-            <td><%= shippingPrice.toFixed(2) %> KM</td>
+            <td><%= shippingPrice ? shippingPrice.toFixed(2) + ' KM' : 'Besplatna' %></td>
           </tr>
           <tr class="cart-total-row">
             <td>Ukupno</td>
