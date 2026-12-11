@@ -14,7 +14,9 @@ function fromBody(template, body) {
   if (template.preheader !== undefined) values.preheader = cleanText(body.preheader, 150).replace(/\s+/g, ' ');
   if (template.buttonLabel !== undefined) values.buttonLabel = cleanText(body.buttonLabel, 60) || template.buttonLabel;
   if (template.promoIntro !== undefined) values.promoIntro = cleanText(body.promoIntro, 300);
-  const required = mailTemplates.withRequiredBlocks(template, mailTemplates.cleanHtml(body.body_html));
+  if (template.enabled !== undefined) values.enabled = body.enabled === '1';
+  if (template.showTracking !== undefined) values.showTracking = body.showTracking === '1';
+  const required = mailTemplates.withRequiredBlocks({ ...template, ...values }, mailTemplates.cleanHtml(body.body_html));
   values.body = required.body;
   return { values, missing: required.missing };
 }

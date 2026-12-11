@@ -11,6 +11,15 @@
 <div class="mail-editor">
   <div class="form-panel">
     <form action="/admin/mailovi/<%= template.id %>" method="POST" id="mailForm">
+      <% if (template.enabled !== undefined) { %>
+        <div class="form-row">
+          <label class="checkbox-row">
+            <input type="checkbox" name="enabled" value="1" <%= template.enabled ? 'checked' : '' %>>
+            Šalji ovaj mail kupcima
+          </label>
+          <small>Kad je isključeno, kupac ne dobija ovaj mail ni kad u narudžbu naknadno upišeš broj pošiljke. Bez broja se mail nikad ne šalje.</small>
+        </div>
+      <% } %>
       <% if (template.subject !== undefined) { %>
         <div class="form-row">
           <label for="subject">Naslov maila</label>
@@ -47,6 +56,15 @@
         <div class="form-row">
           <label for="buttonLabel">Tekst na dugmetu</label>
           <input type="text" id="buttonLabel" name="buttonLabel" maxlength="60" value="<%= template.buttonLabel %>">
+        </div>
+      <% } %>
+      <% if (template.showTracking !== undefined) { %>
+        <div class="form-row">
+          <label class="checkbox-row">
+            <input type="checkbox" name="showTracking" value="1" <%= template.showTracking ? 'checked' : '' %>>
+            Prikaži praćenje pošiljke
+          </label>
+          <small>Kad je isključeno, kupac u ovom mailu ne vidi kurira, broj pošiljke ni dugme za praćenje. Kad je uključeno, okvir stoji tamo gdje je u tekstu oznaka {pracenje}, i to samo ako narudžba ima broj pošiljke.</small>
         </div>
       <% } %>
       <% if (template.promoIntro !== undefined) { %>

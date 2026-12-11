@@ -236,6 +236,30 @@ async function mailsTest(browser) {
   const afterRequired = await previewHtml(page);
   check('Mailovi: obrisano obavezno dugme vraća se na kraj, uz poruku', note.includes('vraćen na kraj') && afterRequired.includes('Potvrdite e-mail'), note.slice(0, 300));
 
+  // Praćenje pošiljke u mailu "poslano" se pali i gasi kvačicom.
+  await go(page, '/admin/mailovi/poslano');
+  const trackOn = await previewHtml(page);
+  await jsClick(page, 'input[name="showTracking"]');
+  await sleep(1500);
+  const trackLive = await previewHtml(page);
+  check('Mailovi: kvačica odmah sklanja praćenje iz pregleda', trackOn.includes('RB123456789BA') && !trackLive.includes('RB123456789BA'));
+  await submitAndWait(page, '#mailForm button[type=submit]');
+  const trackOff = await previewHtml(page);
+  check('Mailovi: praćenje ostaje isključeno nakon čuvanja', !trackOff.includes('RB123456789BA') && !(await page.$eval('input[name="showTracking"]', (i) => i.checked)));
+  await page.screenshot({ path: path.join(OUT, 'mail-poslano-bez-pracenja.png'), fullPage: true });
+  // I kad je oznaka obrisana iz teksta: isključeno se ne vraća, uključeno se vraća.
+  await page.evaluate(() => {
+    document.querySelector('#mailBody .ql-editor').innerHTML = '<p>Poslano bez oznake.</p>';
+  });
+  await sleep(300);
+  await submitAndWait(page, '#mailForm button[type=submit]');
+  check('Mailovi: isključeno praćenje se ne vraća u tekst', !(await page.$eval('#mailBody .ql-editor', (e) => e.innerText)).includes('{pracenje}'));
+  await jsClick(page, 'input[name="showTracking"]');
+  await sleep(300);
+  await submitAndWait(page, '#mailForm button[type=submit]');
+  check('Mailovi: ponovo uključeno praćenje se vraća u mail', (await previewHtml(page)).includes('RB123456789BA'));
+  await go(page, '/admin/mailovi/potvrda-naloga');
+
   // Prazan mail se ne može sačuvati.
   await page.evaluate(() => {
     document.querySelector('#mailBody .ql-editor').innerHTML = '<p><br></p>';
@@ -518,6 +542,54 @@ async function shippingTest(browser) {
   await buyer.close();
 }
 
+/* ============ Mail "Broj za praćenje": uključen / isključen ============ */
+async function trackingMailTest(browser) {
+  const buyer = await browser.newPage();
+  await placeOrder(buyer, 'pracenje@lazni.smtp');
+  await submitAndWait(buyer, '#placeOrderBtn');
+  const id = buyer.url().split('/').pop();
+  await buyer.close();
+  const admin = await browser.newPage();
+  await admin.setViewport({ width: 1440, height: 900 });
+  await login(admin);
+  const saveOrder = async (number) => {
+    await go(admin, `/admin/narudzbe/${id}`);
+    await admin.evaluate((value) => {
+      const status = document.querySelector('select[name="status"], input[name="status"][value="poslano"]');
+      if (status.tagName === 'SELECT') status.value = 'poslano';
+      else status.checked = true;
+      document.getElementById('tracking_number').value = value;
+    }, number);
+    await admin.$eval('#tracking_number', (el) => (el.form.id = 'testOrderForm'));
+    await submitAndWait(admin, '#testOrderForm button[type=submit]');
+  };
+  const toggle = async () => {
+    await go(admin, '/admin/mailovi/pracenje');
+    await jsClick(admin, 'input[name="enabled"]');
+    await submitAndWait(admin, '#mailForm button[type=submit]');
+  };
+  const isFor = (text) => (m) => m.to.includes('pracenje@lazni.smtp') && m.subject.startsWith(text);
+
+  await saveOrder('');
+  const shipped = await waitForMail(isFor(`Narudžba #${id} je poslana`));
+  check('Praćenje: narudžba bez broja šalje mail bez okvira za praćenje', !!shipped && !/Broj pošiljke:/.test(shipped.body));
+
+  await toggle();
+  await go(admin, '/admin/mailovi');
+  check('Praćenje: lista mailova pokazuje "Isključen"', (await bodyText(admin)).toLowerCase().includes('isključen'));
+  await saveOrder('RB000000001BA');
+  const text = await bodyText(admin);
+  await sleep(1500);
+  check('Praćenje: isključen mail se ne šalje, broj je sačuvan', !received.some(isFor('Praćenje narudžbe')) && !text.includes('poslan e-mail sa brojem') && (await admin.$eval('#tracking_number', (i) => i.value)) === 'RB000000001BA');
+  check('Praćenje: narudžba kaže da je mail isključen', text.includes('isključen u Mailovi'));
+
+  await toggle();
+  await saveOrder('RB000000002BA');
+  const sent = await waitForMail(isFor('Praćenje narudžbe'));
+  check('Praćenje: uključen mail se šalje sa brojem', !!sent && sent.body.includes('RB000000002BA'));
+  await admin.close();
+}
+
 /* ============ 4) HERO TAČKA I ZUM ============ */
 async function clickStage(page, fx, fy) {
   const box = await (await page.$('.focus-stage img, .focus-stage video')).boundingBox();
@@ -669,6 +741,7 @@ async function main() {
       ['mailovi', mailsTest],
       ['slike', (b) => cropTest(b, mobile)],
       ['postarina', shippingTest],
+      ['pracenje', trackingMailTest],
       ['hero', (b) => heroTest(b, mobile)]
     ];
     const only = process.env.ONLY;

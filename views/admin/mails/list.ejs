@@ -22,7 +22,7 @@
         <tr>
           <td><a href="/admin/mailovi/<%= t.id %>"><strong><%= t.label %></strong></a></td>
           <td class="hide-mobile"><%= t.when %></td>
-          <td><% if (t.edited) { %><span class="status-tag status-zavrseno">Izmijenjen</span><% } %></td>
+          <td><% if (t.enabled === false) { %><span class="status-tag status-novo">Isključen</span> <% } %><% if (t.edited) { %><span class="status-tag status-zavrseno">Izmijenjen</span><% } %></td>
           <td><a href="/admin/mailovi/<%= t.id %>" class="btn btn-outline btn-small">Uredi</a></td>
         </tr>
       <% }) %>

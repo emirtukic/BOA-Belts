@@ -232,8 +232,11 @@ async function sendOrderNotificationEmail(order) {
 
 const sendOrderShippedEmail = (order) => sendOrderMail('poslano', order);
 
+// Vraća true ako je mail poslan; admin ga može ugasiti u Admin > Mailovi.
 async function sendTrackingUpdateEmail(order) {
-  if (order.tracking_number) await sendOrderMail('pracenje', order);
+  if (!order.tracking_number || !getTemplate('pracenje').enabled) return false;
+  await sendOrderMail('pracenje', order);
+  return true;
 }
 
 const sendOrderCancelledEmail = (order) => sendOrderMail('otkazano', order);

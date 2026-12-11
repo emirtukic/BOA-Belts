@@ -87,6 +87,8 @@ const TEMPLATES = [
   },
   {
     id: 'poslano',
+    // Admin kvačicom pali i gasi okvir sa praćenjem; ugašen se ne vraća ni kao obavezan dio.
+    showTracking: true,
     label: 'Narudžba je poslana',
     when: 'Kad u adminu narudžbu označiš kao poslanu.',
     vars: ORDER_VARS,
@@ -98,6 +100,8 @@ const TEMPLATES = [
   },
   {
     id: 'pracenje',
+    // Admin može ugasiti cijeli mail.
+    enabled: true,
     label: 'Broj za praćenje',
     when: 'Kad kupcu naknadno pošalješ broj pošiljke.',
     vars: ORDER_VARS,
@@ -205,6 +209,9 @@ function getTemplate(id) {
   FIELDS.forEach((field) => {
     if (def[field] !== undefined && typeof saved[field] === 'string') result[field] = saved[field];
   });
+  ['showTracking', 'enabled'].forEach((field) => {
+    if (def[field] !== undefined && typeof saved[field] === 'boolean') result[field] = saved[field];
+  });
   return result;
 }
 
@@ -256,9 +263,12 @@ function cleanHtml(html) {
 // Slika ili tekst: prazan editor ostavlja samo <p><br></p>.
 const isEmptyHtml = (html) => !/<img /.test(html) && !html.replace(/<[^>]+>|&nbsp;/g, '').trim();
 
+// Praćenje koje je admin ugasio za ovaj mail.
+const isHiddenBlock = (template, block) => block === 'pracenje' && template.showTracking === false;
+
 // Dio bez kojeg mail nema smisla (npr. dugme za potvrdu) vraćamo na kraj ako je obrisan.
 function withRequiredBlocks(def, body) {
-  const missing = def.required.filter((block) => !body.includes(`{${block}}`));
+  const missing = def.required.filter((block) => !isHiddenBlock(def, block) && !body.includes(`{${block}}`));
   return { body: body + missing.map((block) => `<p>{${block}}</p>`).join(''), missing };
 }
 
@@ -295,7 +305,7 @@ function renderBody(template, vars = {}, blocks = {}) {
   }
   html = alignImages(alignedStyles(styleRichEmailHtml(html)));
   return html.replace(/\{(\w+)\}/g, (match, name) => {
-    if (template.blocks.includes(name)) return blocks[name] || '';
+    if (template.blocks.includes(name)) return isHiddenBlock(template, name) ? '' : blocks[name] || '';
     return vars[name] !== undefined ? esc(String(vars[name])) : match;
   });
 }

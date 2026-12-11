@@ -5,6 +5,7 @@ const Order = require('../../models/Order');
 const Customer = require('../../models/Customer');
 const paymentMethods = require('../../config/paymentMethods');
 const { sendOrderShippedEmail, sendOrderCancelledEmail, sendTrackingUpdateEmail } = require('../../config/mailer');
+const { getTemplate } = require('../../config/mailTemplates');
 const { CARRIERS, CARRIER_BY_ID } = require('../../config/carriers');
 const { cleanText } = require('../../config/format');
 
@@ -151,6 +152,8 @@ router.get('/:id', (req, res) => {
     statuses: STATUSES,
     statusLabels: LABELS,
     carriers: CARRIERS,
+    trackingInShippedMail: getTemplate('poslano').showTracking,
+    trackingMailEnabled: getTemplate('pracenje').enabled,
     linkedCustomer,
     paymentLabel: paymentMethod ? paymentMethod.label : order.payment_method
   });
@@ -192,8 +195,7 @@ router.put('/:id/status', async (req, res) => {
       Order.markShippedEmailSent(order.id);
     } else if (order.status === 'poslano' && order.shipped_email_sent && trackingChanged && order.tracking_number && order.email) {
       // Mail o slanju je vec otisao bez ovog broja: kupac dobija novi broj posebno.
-      await sendTrackingUpdateEmail(customerEmailData);
-      trackingMailSent = true;
+      trackingMailSent = await sendTrackingUpdateEmail(customerEmailData);
     }
     if (order.status === 'otkazano' && existing.status !== 'otkazano' && order.email) {
       await sendOrderCancelledEmail(customerEmailData);
